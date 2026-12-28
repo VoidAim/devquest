@@ -1,0 +1,1 @@
+{"name":"devquest-night-shift","version":"0.1.0","private":true,"type":"module","license":"MIT","engines":{"node":">=22"},"scripts":{"build":"node scripts/build.mjs","test":"node --test tests/*.test.js","check":"npm test && npm run build","browser":"node scripts/browser.cjs"},"devDependencies":{"esbuild":"0.28.2","prettier":"3.6.2","playwright":"1.56.1"}}
