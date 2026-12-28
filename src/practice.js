@@ -17,7 +17,8 @@ const error = () =>
 export function boundary(d) {
   // Allowlisted single literal comparison. Never interpret source as JavaScript.
   const rule =
-    /^(?:return\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\s*(>=|<=|>|<)\s*(-?\d{1,7});?$/;
+    /^(?:return\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\s*(>=|<=|>|<)\s*(-?(?:0|[1-9]\d{0,6}));?$/;
+  if (/[\r\n]/.test(d.before + d.after)) return null;
   const a = d.before.trim().match(rule),
     b = d.after.trim().match(rule);
   if (
@@ -94,7 +95,7 @@ export function repoPanel() {
  <p>只核对补丁片段，不证明功能正确。结果不计入主线奖励。</p>
  ${r.url ? link(r.url, "核对原提交") : ""}<div class="choices">${btn("room", "回到工位", "soft")}${primary("cancelRepo", "新挑战")}</div></section>`;
   if (r.loading)
-    return `<section class="page practice" aria-live="polite"><h1>${r.loading}…</h1><p>仅匿名读取 GitHub，20 秒后超时。</p>${btn("cancelRepo", "取消", "soft")}</section>`;
+    return `<section class="page practice" aria-live="polite"><h1>${r.loading}…</h1><p>${r.local ? "文件仅在本页处理。" : "仅匿名读取 GitHub，20 秒后超时。"}</p>${btn("cancelRepo", "取消", "soft")}</section>`;
   if (r.list)
     return `<section class="page practice"><h1>选择一次提交</h1><p>${esc(r.address)} · 最近 ${r.list.length} 条</p>
  ${error()}${r.list.map((c, i) => btn("commit:" + i, `<b>${c.id.slice(0, 7)}</b><span>${esc(c.title)}</span>${icon("next")}`, "commit")).join("")}

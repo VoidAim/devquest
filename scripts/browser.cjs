@@ -60,8 +60,10 @@ async function run() {
       await click("profile");
       await p.keyboard.press("Escape");
       await click("audio");
+      await shown('[aria-label="关闭音效"]');
       assert.equal((await state()).audio, true);
       await click("audio");
+      await shown('[aria-label="开启音效"]');
       for (const id of [0, 1, 2]) {
         await click("start:" + id);
         await click("tab:1");
@@ -125,6 +127,7 @@ async function run() {
         await click("room");
         await click("shop");
         await click("buy:" + id);
+        await shown('[data-act="buy:' + id + '"]:disabled');
         await click("close");
         assert.equal((await state()).bought.length, id + 1);
       }
@@ -199,6 +202,7 @@ async function run() {
       await click("settings");
       await click("confirmReset");
       await click("reset");
+      await L("dialog").waitFor({ state: "hidden" });
       await p.reload();
       assert.equal((await state()).completed, 0);
       assert.deepEqual(network, []);
@@ -215,6 +219,60 @@ async function run() {
         "PASS main, retries, labs, currency, save/replay/reset, patch challenge, no subrequests or script errors",
       );
       await p.close();
+    }
+    {
+      // Distinct pages with the same origin, including two stale writers.
+      const ctx = await b.newContext({ reducedMotion: "reduce" });
+      const [a, z] = await Promise.all([ctx.newPage(), ctx.newPage()]);
+      const read = (page) =>
+        page.evaluate((k) => JSON.parse(localStorage.getItem(k)), saveKey);
+      const click = (page, action) =>
+        page
+          .locator('[data-act="' + action + '"]')
+          .first()
+          .click({ timeout: 4000 });
+      await Promise.all([a.goto(url), z.goto(url)]);
+      for (const act of [
+        "start:0",
+        "pick:1",
+        "submit",
+        "advance",
+        "pick:1",
+        "submit",
+        "advance",
+        "pick:0",
+        "submit",
+        "room",
+        "shop",
+        "buy:0",
+        "close",
+      ]) {
+        await click(a, act);
+        if (act === "buy:0")
+          await a
+            .locator('[data-act="buy:0"]:disabled')
+            .waitFor({ timeout: 3000 });
+        if (act === "submit")
+          await a.locator(".good,.victory").first().waitFor({ timeout: 3000 });
+      }
+      assert.deepEqual((await read(a)).bought, [0]);
+      await click(z, "audio");
+      await z.locator('[aria-label="关闭音效"]').waitFor({ timeout: 3000 });
+      await a.reload();
+      assert.equal((await read(a)).completed, 1);
+      assert.deepEqual((await read(a)).bought, [0]);
+      await z.reload();
+      for (const act of ["settings", "confirmReset", "reset"])
+        await click(a, act);
+      await a.locator("dialog").waitFor({ state: "hidden" });
+      assert.equal((await read(a)).completed, 0);
+      await click(z, "audio");
+      await z.locator(".route .locked").nth(1).waitFor({ timeout: 3000 });
+      await a.reload();
+      assert.equal((await read(a)).completed, 0);
+      assert.deepEqual((await read(a)).bought, []);
+      console.log("PASS cross-tab progress, purchase and reset");
+      await ctx.close();
     }
     const page = await b.newPage();
     await page.addInitScript(() =>

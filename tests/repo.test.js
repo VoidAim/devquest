@@ -170,3 +170,15 @@ test("prioritize code over docs, never evaluate markup or expressions", () => {
   assert.equal(results[0].file, "src/test.js");
   assert.match(results[0].after, /<img src=x>/);
 });
+
+test("Git's default octal escaped UTF-8 file names become readable labels", () => {
+  const diff = String.raw`--- "a/\351\202\256\350\264\271.js"
++++ "b/\351\202\256\350\264\271.js"
+@@ -1 +1 @@
+-old
++new
+`;
+  assert.equal(makeDrill(diff)[0].file, "邮费.js");
+  assert.throws(() => makeDrill(diff.replaceAll("b/", "b/dist/")));
+  assert.throws(() => makeDrill(diff.replaceAll("\\351", "\\377")));
+});

@@ -167,3 +167,20 @@ test("patch comparator detects only supported equality changes", () => {
   ])
     assert.equal(d(x, y), null);
 });
+
+test("ambiguous leading zeros and multiline return fall back to recall", () => {
+  for (const raw of ["010", "-010", "00", "000000"]) {
+    assert.equal(
+      boundary({
+        before: "return x > " + raw + ";",
+        after: "return x >= " + raw + ";",
+      }),
+      null,
+    );
+  }
+  assert.equal(
+    boundary({ before: "return\nx > 3", after: "return\nx >= 3" }),
+    null,
+  );
+  assert.equal(boundary({ before: "x > 0", after: "x >= 0" }).n, 0);
+});

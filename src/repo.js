@@ -230,6 +230,31 @@ function parseHunk(lines, i, file, items) {
   return i;
 }
 
+// Git's core.quotePath encodes non-ASCII UTF-8 bytes using octal.
+// Decode only that narrow form, and only for display. No path is ever opened.
+function displayName(raw) {
+  if (raw.length > 3200) return "";
+  if (raw.startsWith('"')) {
+    if (!/^"(?:[ -!#-\[\]-~]|\\[0-3][0-7]{2})+"$/.test(raw)) return "";
+    const bytes = [];
+    for (let i = 1; i < raw.length - 1; i++) {
+      if (raw[i] === "\\") {
+        bytes.push(parseInt(raw.slice(i + 1, i + 4), 8));
+        i += 3;
+      } else bytes.push(raw.charCodeAt(i));
+    }
+    try {
+      raw = new TextDecoder("utf-8", { fatal: true }).decode(
+        new Uint8Array(bytes),
+      );
+    } catch {
+      return "";
+    }
+  }
+  if (/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(raw)) return "";
+  return raw.replace(/^b\//, "");
+}
+
 export function makeDrill(diff) {
   if (typeof diff !== "string" || diff.includes("\0"))
     throw Error("请使用 UTF-8 纯文本补丁。");
@@ -242,7 +267,7 @@ export function makeDrill(diff) {
     const row = lines[i];
     if (row.startsWith("diff --git ")) file = null;
     if (row.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ")) {
-      const name = lines[i + 1].slice(4).split("\t")[0].replace(/^b\//, "");
+      const name = displayName(lines[i + 1].slice(4).split("\t")[0]);
       file =
         !name ||
         name === "/dev/null" ||

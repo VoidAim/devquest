@@ -27,15 +27,18 @@ let state = fresh(),
   tab = 0,
   check = null,
   reward = null;
+let stored = null;
 try {
-  const stored = localStorage.getItem(key);
+  stored = localStorage.getItem(key);
   if (stored) state = restore(stored);
 } catch {
   warning = "存档无法读取，本次从头开始。";
 }
 function write() {
   try {
-    localStorage.setItem(key, JSON.stringify(state));
+    const json = JSON.stringify(state);
+    localStorage.setItem(key, json);
+    stored = json;
     warning = "";
   } catch {
     warning = "浏览器禁止保存，进度只在本次打开期间有效。";
@@ -360,9 +363,83 @@ function download() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// Hold the lock for the read, mutation and synchronous save. A stale tab
+// must never undo a purchase, completion or reset in another tab.
+const mutators = new Set([
+  "start",
+  "switch",
+  "submit",
+  "buy",
+  "audio",
+  "reset",
+  "judge",
+  "ask",
+]);
+function dispatch(b) {
+  if (!b.isConnected || b.disabled) return;
+  const action = b.dataset.act.split(":")[0];
+  if (mutators.has(action)) {
+    let raw;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      raw = stored;
+    }
+    if (raw !== stored) {
+      let latest;
+      try {
+        latest = raw ? restore(raw) : fresh();
+      } catch {
+        latest = fresh();
+      }
+      stored = raw;
+      const sameGame =
+        JSON.stringify({ ...state, audio: false }) ===
+        JSON.stringify({ ...latest, audio: false });
+      state = latest;
+      if (!sameGame) {
+        if (modal.open) modal.close();
+        if (view === "repo") {
+          // Leave an unsubmitted local patch untouched.
+          const head = document.createElement("div");
+          head.innerHTML = header() + "</main>";
+          $(".profileBar").replaceWith(head.querySelector(".profileBar"));
+        } else go("room");
+        say("其他标签页已更新存档，已同步最新进度。");
+        if (action !== "audio") return;
+      }
+      $(".utils button").outerHTML = tool(
+        "audio",
+        state.audio ? "volume" : "muted",
+        state.audio ? "关闭音效" : "开启音效",
+      );
+    }
+  }
+  handleClick(b);
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]");
   if (!b || b.disabled) return;
+  let locks;
+  try {
+    locks = navigator.locks;
+  } catch {
+    /* Storage may be disabled. */
+  }
+  if (locks && mutators.has(b.dataset.act.split(":")[0])) {
+    let entered = false;
+    locks
+      .request(key, () => {
+        entered = true;
+        dispatch(b);
+      })
+      .catch((error) => {
+        if (entered) throw error;
+        dispatch(b);
+      });
+  } else dispatch(b);
+});
+function handleClick(b) {
   const [act, arg] = b.dataset.act.split(":"),
     i = Number(arg);
   if (act !== "audio" && act !== "submit") sound();
@@ -508,5 +585,5 @@ document.addEventListener("click", (e) => {
     $("#question").focus({ preventScroll: true });
     $(".console").scrollIntoView({ block: "nearest" });
   }
-});
+}
 draw();
