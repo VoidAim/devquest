@@ -497,7 +497,12 @@ async function run() {
         }
         await route.fulfill({
           headers,
-          json: [{ sha: id, commit: { message: "<img src=x> fix" } }],
+          json: [
+            {
+              sha: id,
+              commit: { message: "<img src=x> fix " + "repository".repeat(10) },
+            },
+          ],
         });
       });
       const click = (act) =>
@@ -541,6 +546,19 @@ async function run() {
       await fetchList();
       await remote.locator(".commit").waitFor();
       assert.equal(await remote.locator(".commit img").count(), 0);
+      for (const width of [320, 390, 540, 541, 1024]) {
+        await remote.setViewportSize({ width, height: 760 });
+        const fits = await remote.locator(".commit").evaluate((button) => {
+          const range = document.createRange();
+          range.selectNodeContents(button.querySelector("b"));
+          return (
+            range.getClientRects().length === 1 &&
+            button.scrollWidth <= button.clientWidth &&
+            document.documentElement.scrollWidth <= innerWidth
+          );
+        });
+        assert.ok(fits, `commit ID and title should fit at ${width}px`);
+      }
       await click("commit:0");
       await remote.locator(".practice .warning").waitFor();
       assert.match(

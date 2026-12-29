@@ -1242,6 +1242,8 @@ dialog::backdrop {
   background: var(--soft);
 }
 .commit b {
+  flex: none;
+  white-space: nowrap;
   font-family: var(--mono);
   color: var(--gold);
 }
@@ -1764,9 +1766,15 @@ textarea::placeholder {
     padding: 10px 16px;
   }
   .commit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     padding: 9px;
-    gap: 9px;
+    gap: 2px 9px;
     font-size: 14px;
+  }
+  .commit .glyph {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
   .page > p {
     font-size: 15px;
