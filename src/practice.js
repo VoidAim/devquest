@@ -6,6 +6,12 @@ import { icon, sprite } from "./icons.js";
 export { boundary } from "./questions.js";
 
 const sample = "https://github.com/VoidAim/loopquench";
+// The newest commit may have no supported hunks. Fetch a real example on
+// request and parse it exactly like a commit chosen from the live list.
+const example = {
+  url: sample + "/commit/f17d95b4919d6a03c36c861afcb9ea3094d83c3e",
+  title: "LoopQuench · f17d95b · 测试计时",
+};
 const local =
   "--- a/shop.py\n+++ b/shop.py\n@@ -1,2 +1,2 @@\n def ships_free(total):\n-    return total > 50\n+    return total >= 50\n";
 let r = {};
@@ -151,7 +157,7 @@ export function repoPanel() {
  <p>选中文件时优先读取文件。只在本页解析，不上传、不执行。</p>
  ${error()}<div class="choices">${btn("example", "填入包邮示例", "soft")}${primary("parse", "生成挑战")}</div>`
      : `<label for="repoURL">公开仓库地址</label><input id="repoURL" type="url" placeholder="${sample}" autocomplete="off" value="${esc(r.address || "")}">
- <p>匿名读取最近 10 条提交及你选中的变更。离开挑战即清空。</p>
+ <p>输入地址可匿名读取最近 10 条提交，再选一条。试玩直接读取固定提交 f17d95b。离开挑战即清空。</p>
  ${error()}<div class="choices">${btn("try", "用 LoopQuench 试玩", "soft")}${primary("fetch", "读取提交")}</div>`
  }
  <p class="fine">每份补丁最多 3 题。优先推演可计算的条件，其他短替换可练习记忆。主线进度和奖励不受影响。</p></section>`;
@@ -181,10 +187,7 @@ export async function repoEvent(act, i, render) {
     const signal = ctl.signal;
     const file = document.querySelector("#file")?.files[0];
     if (act === "fetch" || act === "try")
-      r.address =
-        act === "try"
-          ? sample
-          : document.querySelector("#repoURL").value.trim();
+      r.address = document.querySelector("#repoURL").value.trim();
     if (act === "parse") r.text = document.querySelector("#diff").value;
     r.loading = act === "parse" ? "正在读取补丁" : "正在连接 GitHub";
     r.error = null;
@@ -200,8 +203,8 @@ export async function repoEvent(act, i, render) {
           : r.text;
         if (signal.aborted) return;
         start(makeDrill(raw), file?.name || "本地变更");
-      } else if (act === "commit") {
-        const c = r.list[i];
+      } else if (act === "commit" || act === "try") {
+        const c = act === "try" ? example : r.list[i];
         const diff = await commitDiff(c.url, { signal });
         if (signal.aborted) return;
         start(makeDrill(diff), c.title, c.url);

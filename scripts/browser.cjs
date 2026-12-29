@@ -7,6 +7,8 @@ const out = path.resolve(process.argv[2] || ".test-output");
 const url =
   process.argv[3] || pathToFileURL(path.resolve("dist/site/index.html")).href;
 const saveKey = "devquest:shift:v1";
+const exampleId = "f17d95b4919d6a03c36c861afcb9ea3094d83c3e";
+const sampleRepo = "https://github.com/VoidAim/loopquench";
 mkdirSync(out, { recursive: true });
 async function run() {
   const b = await chromium.launch({
@@ -251,6 +253,27 @@ async function run() {
       await click("cancelRepo");
       await click("offline");
       await L("#diff").fill(
+        "--- a/flags.py\n+++ b/flags.py\n@@ -1 +1 @@\n-result = wrap(wrap())\n+result = wrap(wrap(enabled=True))\n" +
+          "--- a/pricing.py\n+++ b/pricing.py\n@@ -1 +1 @@\n-result = original(order)\n+result = convert_currency_using_conversion_rate(order)\n" +
+          "--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-before\n+after\n",
+      );
+      await click("parse");
+      const paths = await L("article .patchMeta").allTextContents();
+      assert.deepEqual(
+        paths.map((text) => text.split(" · ")[0]),
+        ["flags.py", "pricing.py", "README.md"],
+      );
+      await click("quiz");
+      await shown('.quiz[data-kind="recall"]');
+      await solve("result = wrap(wrap(enabled=True))");
+      await shown('.quiz[data-kind="recall"]');
+      await solve("result = convert_currency_using_conversion_rate(order)");
+      await solve("after");
+      await shown(".victory");
+      assert.deepEqual(await state(), beforePractice);
+      await click("cancelRepo");
+      await click("offline");
+      await L("#diff").fill(
         "--- a/setup.py\n+++ b/setup.py\n@@ -1 +1 @@\n-version='1.1.0'\n+version='1.1.1'\n",
       );
       await click("parse");
@@ -458,6 +481,20 @@ async function run() {
           await route.fulfill({ status: 429, headers, body: "rate limit" });
           return;
         }
+        if (req.url() === list + "/" + id) {
+          await route.fulfill({
+            headers,
+            body: "diff --git a/foo.py b/foo.py\n--- a/foo.py\n+++ b/foo.py\n@@ -0,0 +1 @@\n+run()\n",
+          });
+          return;
+        }
+        if (req.url() === list + "/" + exampleId) {
+          await route.fulfill({
+            headers,
+            body: "diff --git a/t.py b/t.py\n--- a/t.py\n+++ b/t.py\n@@ -1 +1 @@\n-if price > 32:\n+if price >= 32:\n",
+          });
+          return;
+        }
         await route.fulfill({
           headers,
           json: [{ sha: id, commit: { message: "<img src=x> fix" } }],
@@ -467,11 +504,15 @@ async function run() {
         remote.locator(`[data-act="${act}"]`).first().click();
       await remote.goto(url);
       await click("repo");
+      const fetchList = async () => {
+        await remote.locator("#repoURL").fill(sampleRepo);
+        await click("fetch");
+      };
       const first = remote.waitForRequest(list + "?per_page=10");
       const cancelled = remote.waitForEvent("requestfailed", {
         predicate: (req) => req.url() === list + "?per_page=10",
       });
-      await click("try");
+      await fetchList();
       await first;
       await click("cancelRepo");
       // Pin opposite ends of the shuffle on this disposable page only.
@@ -497,7 +538,7 @@ async function run() {
       await remote.getByText("80", { exact: true }).click();
       await remote.locator(".quiz .good").waitFor();
       await click("cancelRepo");
-      await click("try");
+      await fetchList();
       await remote.locator(".commit").waitFor();
       assert.equal(await remote.locator(".commit img").count(), 0);
       await click("commit:0");
@@ -506,14 +547,31 @@ async function run() {
         await remote.locator(".practice .warning").innerText(),
         /请求过多/,
       );
+      await click("commit:0");
+      await remote.getByText(/没有找到可练习/).waitFor();
+      await click("cancelRepo");
+      await remote.locator("#repoURL").fill("https://github.com/org/other");
+      await click("try");
+      await remote.locator("article .snippet").first().waitFor();
+      await click("quiz");
+      await remote.getByText("32", { exact: true }).click();
+      await click("nextRepo");
+      assert.equal(
+        await remote.locator(".victory a").getAttribute("href"),
+        sampleRepo + "/commit/" + exampleId,
+      );
       await click("cancelRepo");
       await click("warmup:1");
       await remote.locator('.quiz[data-kind="truth"]').waitFor();
       assert.deepEqual(
         requested,
-        [list + "?per_page=10", list + "?per_page=10", list + "/" + id].map(
-          (path) => [path, "GET", undefined, undefined, undefined],
-        ),
+        [
+          list + "?per_page=10",
+          list + "?per_page=10",
+          list + "/" + id,
+          list + "/" + id,
+          list + "/" + exampleId,
+        ].map((path) => [path, "GET", undefined, undefined, undefined]),
       );
       assert.deepEqual(errors, []);
       await remote.close();
@@ -528,25 +586,47 @@ async function run() {
       const click = (action) =>
         online.locator(`[data-act="${action}"]`).first().click();
       await click("repo");
+      await online.locator("#repoURL").fill(sampleRepo);
+      await click("fetch");
+      await online.locator(".commit").first().waitFor();
+      const selected = online
+        .locator(".commit")
+        .filter({ hasText: exampleId.slice(0, 7) });
+      if (await selected.count()) {
+        await selected.click();
+        await online.locator("article .snippet").first().waitFor();
+        assert.equal(await online.locator("article").count(), 3);
+        console.log("PASS selected a real example from the live list");
+      }
+      await click("cancelRepo");
       await click("try");
-      await click("commit:0");
       await online.locator("article .snippet").first().waitFor();
       await online.screenshot({
         path: path.join(out, "real-repo.png"),
         fullPage: true,
       });
       const n = await online.locator("article").count();
-      for (let i = 0; i < n; i++) {
-        if (!i) await click("quiz");
-        const count = await online.locator(".quiz .option").count();
-        for (let j = 0; j < count; j++) {
-          await click("guess:" + j);
-          if (await online.locator(".quiz .good").count()) break;
-        }
+      assert.equal(n, 3);
+      await click("quiz");
+      for (const answer of [
+        "求值 1 项，结果为假",
+        "求值 2 项，结果为真",
+        "求值 1 项，结果为真",
+      ]) {
+        await online.locator('.quiz[data-kind="logic"]').waitFor();
+        await online.getByText(answer, { exact: true }).click();
         await online.locator(".quiz .good").waitFor();
         await click("nextRepo");
       }
       await online.locator(".victory").waitFor();
+      assert.match(
+        await online.locator(".victory").innerText(),
+        /首答正确 3 \/ 3/,
+      );
+      assert.equal(
+        await online.locator(".victory a").getAttribute("href"),
+        sampleRepo + "/commit/" + exampleId,
+      );
       console.log("PASS real public GitHub import and quiz", n);
     }
   } finally {

@@ -27,7 +27,7 @@
 
 打开「仓库挑战」，选择一种输入。
 
-1. 输入公开仓库地址，例如 `https://github.com/VoidAim/loopquench`。选一次提交，查看变更片段。也可以直接点「用 LoopQuench 试玩」。
+1. 输入公开仓库地址，例如 `https://github.com/VoidAim/loopquench`。选一次提交，查看变更片段。也可以直接点「用 LoopQuench 试玩」，从[固定的真实提交](https://github.com/VoidAim/loopquench/commit/f17d95b4919d6a03c36c861afcb9ea3094d83c3e)读取差异，练三道短路求值题。
 2. 在项目目录中运行 `git diff HEAD~1 HEAD`，把完整输出粘贴到「本地补丁」，或选择 UTF-8 文件。也可以先点「填入包邮示例」。
 
 每份补丁上限 512 KiB，最多 3 题。先走读，页面会注明推理题和记忆题各有几道。优先比较新旧条件，其次推演新增分支。推理题保留相关代码。其他短替换可以练习片段记忆，记忆题会隐藏原差异。

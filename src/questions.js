@@ -318,9 +318,11 @@ function optionalArgument(before, after) {
     ![1, 2, 3, 6].every((i) => a[i] === b[i]) ||
     !!a[2] !== !!a[6] ||
     (a[1] && !identifier(a[1].split("=")[0].trim())) ||
-    (a[2] && !identifier(a[2].slice(0, -1))) ||
+    // Replacing both calls would also require a positional argument.
+    (a[2] && (!identifier(a[2].slice(0, -1)) || a[2].slice(0, -1) === a[3])) ||
     !identifier(a[3]) ||
     !identifier(b[4]) ||
+    b[4] === "__debug__" ||
     (/^-?\d/.test(b[5]) && !decimal.test(b[5]))
   )
     return null;
@@ -328,7 +330,7 @@ function optionalArgument(before, after) {
   return question(
     "keyword",
     "调用兼容",
-    `用普通 Python 函数替代 ${a[3]}，不绑定 self。哪个签名同时支持新旧两次调用？`,
+    `只看最内层的 ${a[3]} 调用。用普通 Python 函数替代它，不绑定 self。哪个签名同时支持新旧两次调用？`,
     ["def stub():", `def stub(*, ${key}=None):`, `def stub(*, ${key}):`],
     1,
     [

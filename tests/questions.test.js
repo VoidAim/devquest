@@ -137,6 +137,7 @@ test("call shape and missing attributes are limited to explicitly stated assumpt
     "it = iter(data.items(multi=True))",
   );
   verifyQuestion(keyword, "keyword");
+  assert.match(keyword.prompt, /最内层的 data\.items/);
   assert.equal(answer(keyword), "def stub(*, multi=None):");
   assert.match(keyword.explanation, /默认值/);
   const attr = ask("if obj.debug:", "if getattr(obj, 'debug', None):");
@@ -225,6 +226,9 @@ test("unsupported, ambiguous or equivalent pairs preserve recall without invente
     ["self.assertTrue(a)", "self.assertIsNotNone(b)"],
     ["self.assertTrue(1)", "self.assertIsNotNone(1)"],
     ["notify()", "notify(class=True)"],
+    ["notify()", "notify(__debug__=True)"],
+    ["result = wrap(wrap())", "result = wrap(wrap(enabled=True))"],
+    ["lib.fn(lib.fn())", "lib.fn(lib.fn(key=1))"],
     ["x = notify()", "y = notify(to=1)"],
     ["it = wrap(items())", "it = other(items(multi=True))"],
     ["if (x) {", "if (a && b || c) {", "f.js"],
@@ -307,6 +311,34 @@ test("prefer paired witnesses, then new guards, then code, with at most one main
     () => makeDrill(comparison.repeat(5) + "@@ -1 +1 @@\n-old"),
     /补丁/,
   );
+});
+
+test("mixed patches retain code containing version substrings and skip metadata fields", () => {
+  const docs = patch("before", "after", "README.md");
+  for (const name of ["conversion", "inversion", "versioned"]) {
+    const change = patch(
+      "result = original(order)",
+      `result = convert_currency_using_${name}_rate(order)`,
+      "pricing.py",
+    );
+    assert.deepEqual(
+      makeDrill(docs + change).map((c) => c.file),
+      ["pricing.py", "README.md"],
+    );
+  }
+  for (const field of [
+    "version = 2",
+    "  __version__ = '3'",
+    '  "version": "next",',
+    "    - uses: org/name@v1",
+    "  rev: v2",
+  ])
+    assert.deepEqual(
+      makeDrill(patch("old", field) + docs).map((c) => c.file),
+      ["README.md"],
+    );
+  for (const line of ["version == 2", "uses = count()", "rev = reverse()"])
+    assert.equal(makeDrill(patch("old", line) + docs)[0].file, "sample.py");
 });
 
 test("function names and imported expressions are never called", (t) => {

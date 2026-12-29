@@ -283,8 +283,10 @@ function priority(card, question) {
     if (question.kind === "logic") return 4;
     return 5;
   }
+  // Match metadata fields, not identifiers like conversion_rate or inversion.
   if (
-    /https?:\/\/|\b(?:[a-f0-9]{40}|v?\d+\.\d+\.\d+)\b|(?:version|uses:|rev:)\s*/i.test(
+    /https?:\/\/|\b(?:[a-f0-9]{40}|v?\d+\.\d+\.\d+)\b/i.test(card.after) ||
+    /^\s*(?:-\s+)?["']?(?:(?:version|__version__)["']?\s*(?::|=(?!=))|(?:uses|rev)["']?\s*:)/im.test(
       card.after,
     )
   )
