@@ -19,7 +19,7 @@ const $ = (selector) => document.querySelector(selector),
   app = $("#app"),
   modal = $("#modal");
 let state = fresh(),
-  view = "room",
+  view = location.hash === "#training" ? "repo" : "room",
   tipTimer,
   audio,
   warning = "",

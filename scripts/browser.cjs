@@ -31,6 +31,16 @@ async function run() {
       const button = (name) => L(`[data-act="${name}"]`).first();
       const click = (name) => button(name).click();
       const shown = async (s) => L(s).first().waitFor({ state: "visible" });
+      const choice = (text) =>
+        L(".option").filter({ has: p.getByText(text, { exact: true }) });
+      const solve = async (text) => {
+        await choice(text).click();
+        await shown(".quiz .good");
+        assert.equal(await L(".quiz .warning").count(), 0);
+        assert.equal(await L(".quiz .option:enabled").count(), 0);
+        await fit();
+        await click("nextRepo");
+      };
       const state = () =>
         p.evaluate((k) => JSON.parse(localStorage.getItem(k)), saveKey);
       const fit = async () =>
@@ -156,16 +166,105 @@ async function run() {
       await shown(".victory");
       assert.equal((await state()).completed, 3);
       assert.equal(await L(".wallet b").first().textContent(), "20");
+      const beforePractice = await state();
       await click("repo");
+      await snap("training-menu");
+      await click("warmup:0");
+      await shown('.quiz[data-kind="boundary"]');
+      await snap("training");
+      await p.keyboard.press("Tab");
+      assert.equal(await L(":focus").getAttribute("data-act"), "guess:0");
+      await choice("79").press("Enter");
+      await shown(".quiz .incorrect:focus");
+      assert.match(await L(".quiz .warning").innerText(), /旧版为假，新版为假/);
+      await choice("81").press("Enter");
+      await shown(".quiz .incorrect:focus");
+      assert.match(await L(".quiz .warning").innerText(), /旧版为真，新版为真/);
+      await snap("training-hint");
+      await choice("80").press("Enter");
+      await shown(".quiz .good:focus");
+      assert.match(await L(".quiz .good").innerText(), /旧版为假，新版为真/);
+      await snap("training-feedback");
+      await p.keyboard.press("Tab");
+      assert.equal(await L(":focus").getAttribute("data-act"), "nextRepo");
+      await p.keyboard.press("Enter");
+      await solve("3");
+      await snap("training-assertion");
+      await solve("0");
+      await solve("def stub(*, email=None):");
+      await shown(".victory");
+      assert.match(await L(".victory").innerText(), /首答正确 3 \/ 4/);
+      assert.match(await L(".victory").innerText(), /2 次答错/);
+      await snap("review");
+      await click("retry");
+      assert.equal(await L(".quizTitle h1").innerText(), "错题复练");
+      assert.equal(await L(".quizTitle span").innerText(), "1 / 1");
+      await solve("80");
+      assert.match(await L(".victory").innerText(), /首答正确 1 \/ 1/);
+      assert.equal(await button("retry").count(), 0);
+      await click("warmup:1");
+      await solve("0");
+      await solve("旧版抛出异常，新版跳过分支");
+      await snap("training-logic");
+      await solve("求值 2 项，结果为真");
+      await solve("真、真、假");
+      assert.match(await L(".victory").innerText(), /首答正确 4 \/ 4/);
+      assert.deepEqual(await state(), beforePractice);
+      await click("cancelRepo");
       await click("offline");
       await click("example");
       await click("parse");
       await click("quiz");
-      await click("guess:0");
+      await choice("49").click();
       await shown(".warning");
-      await click("guess:1");
-      await click("nextRepo");
+      await click("study");
+      await shown("article .snippet");
+      await click("quiz");
+      assert.equal(await L(".quiz .incorrect,.quiz .warning").count(), 0);
+      await solve("50");
       await shown(".victory");
+      assert.match(await L(".victory").innerText(), /首答正确 0 \/ 1/);
+      await click("retry");
+      await solve("50");
+      assert.match(await L(".victory").innerText(), /首答正确 1 \/ 1/);
+      await click("cancelRepo");
+      await click("offline");
+      await L("#diff").fill(
+        "--- a/file.py\n+++ b/file.py\n@@ -1,4 +1,5 @@\n-name = 'A'\n+name = 'B'\n # validation\n-if n >= 11:\n+if n > 11:\n     process()\n+    if ready:\n",
+      );
+      await click("parse");
+      assert.equal(await L("article").count(), 3);
+      assert.match(await L(".practice").innerText(), /2 道推理题.*1 道记忆题/);
+      await click("quiz");
+      await solve("11");
+      await shown('.quiz[data-kind="guard"]');
+      assert.match(await L(".patchMeta").innerText(), /L5/);
+      await solve("假、假、真");
+      await shown('.quiz[data-kind="recall"]');
+      await choice("name = 'A'").click();
+      await shown(".quiz .warning");
+      await solve("name = 'B'");
+      await click("retry");
+      await shown('.quiz[data-kind="recall"]');
+      await solve("name = 'B'");
+      assert.deepEqual(await state(), beforePractice);
+      await click("cancelRepo");
+      await click("offline");
+      await L("#diff").fill(
+        "--- a/setup.py\n+++ b/setup.py\n@@ -1 +1 @@\n-version='1.1.0'\n+version='1.1.1'\n",
+      );
+      await click("parse");
+      await shown('[data-act="warmup:0"]');
+      assert.match(await L(".practice").innerText(), /只有记忆题.*虚构/);
+      await snap("recall-only");
+      await click("warmup:0");
+      await shown('.quiz[data-kind="boundary"]');
+      assert.equal(await L(".quizTitle h1").innerText(), "商城发版");
+      assert.doesNotMatch(
+        await L(".practice").innerText(),
+        /setup\.py|version=/,
+      );
+      assert.deepEqual(await state(), beforePractice);
       await click("cancelRepo");
       await click("offline");
       const unsafe =
@@ -182,10 +281,9 @@ async function run() {
       assert.ok((await L("article").innerText()).includes("window.leak"));
       await click("quiz");
       await fit();
-      await click("guess:0");
-      if (await L(".warning").count()) await click("guess:1");
-      await click("nextRepo");
+      await solve('<img src="fake" onerror="window.leak=1">');
       await shown(".victory");
+      assert.equal(await p.evaluate(() => window.leak), undefined);
       assert.ok(!JSON.stringify(await state()).includes("leak"));
       await click("cancelRepo");
       await L("#repoURL").fill("https://example.com/not/allowed");
@@ -195,6 +293,27 @@ async function run() {
       await L("#diff").fill("garbage");
       await click("parse");
       await shown(".warning");
+      await L("#file").setInputFiles({
+        name: "bad-encoding.diff",
+        mimeType: "text/plain",
+        buffer: Buffer.from([0xc0, 0xff]),
+      });
+      await click("parse");
+      await shown(".practice .warning");
+      assert.match(await L(".practice .warning").innerText(), /UTF-8/);
+      await L("#file").setInputFiles({
+        name: "oversize.diff",
+        mimeType: "text/plain",
+        buffer: Buffer.alloc(524289),
+      });
+      await click("parse");
+      await shown(".practice .warning");
+      assert.match(await L(".practice .warning").innerText(), /512/);
+      await click("room");
+      await click("repo");
+      assert.equal(await L(".practice .warning").count(), 0);
+      await click("offline");
+      assert.equal(await L("#diff").inputValue(), "");
       await click("settings");
       await click("confirmReset");
       await click("close");
@@ -216,9 +335,33 @@ async function run() {
       assert.deepEqual(errors, []);
       console.log(
         w,
-        "PASS main, retries, labs, currency, save/replay/reset, patch challenge, no subrequests or script errors",
+        "PASS main, retries, labs, currency, save/replay/reset, 8 offline reasoning cards, keyboard, review, mixed patch challenge, invalid files, no subrequests or script errors",
       );
       await p.close();
+    }
+    {
+      const practice = await b.newPage({
+        locale: "zh-CN",
+        viewport: { width: 320, height: 780 },
+      });
+      const requests = [];
+      practice.on("request", (req) => {
+        if (!req.isNavigationRequest()) requests.push(req.url());
+      });
+      await practice.goto(url + "#training");
+      if (url.startsWith("file:")) await practice.context().setOffline(true);
+      await practice.getByRole("heading", { name: "夏姐的班前训练" }).waitFor();
+      await practice.locator('[data-act="warmup:1"]').press("Enter");
+      await practice.locator('.quiz[data-kind="truth"]').waitFor();
+      await practice.locator('nav [data-act="room"]').click();
+      await practice.locator(".dialogue").waitFor();
+      assert.equal(
+        await practice.evaluate((k) => localStorage.getItem(k), saveKey),
+        null,
+      );
+      assert.deepEqual(requests, []);
+      await practice.close();
+      console.log("PASS direct training link, offline and no campaign writes");
     }
     {
       // Distinct pages with the same origin, including two stale writers.
@@ -289,6 +432,95 @@ async function run() {
     await page.locator('[data-act="submit"]').click();
     await page.locator(".good").waitFor();
     console.log("PASS restricted storage");
+    {
+      // Hold the first request until the player has cancelled it and started
+      // an offline drill. No API traffic leaves the browser in this test.
+      const remote = await b.newPage();
+      remote.setDefaultTimeout(4000);
+      const list = "https://api.github.com/repos/VoidAim/loopquench/commits";
+      const id = "a".repeat(40);
+      const pending = Promise.withResolvers();
+      const requested = [];
+      const errors = [];
+      remote.on("pageerror", (e) => errors.push(e.message));
+      await remote.route("https://api.github.com/**", async (route) => {
+        const req = route.request();
+        const headers = { "Access-Control-Allow-Origin": "*" };
+        requested.push([
+          req.url(),
+          req.method(),
+          req.headers()["authorization"],
+          req.headers()["cookie"],
+          req.headers()["referer"],
+        ]);
+        if (requested.length === 1) await pending.promise;
+        if (requested.length === 3) {
+          await route.fulfill({ status: 429, headers, body: "rate limit" });
+          return;
+        }
+        await route.fulfill({
+          headers,
+          json: [{ sha: id, commit: { message: "<img src=x> fix" } }],
+        });
+      });
+      const click = (act) =>
+        remote.locator(`[data-act="${act}"]`).first().click();
+      await remote.goto(url);
+      await click("repo");
+      const first = remote.waitForRequest(list + "?per_page=10");
+      const cancelled = remote.waitForEvent("requestfailed", {
+        predicate: (req) => req.url() === list + "?per_page=10",
+      });
+      await click("try");
+      await first;
+      await click("cancelRepo");
+      // Pin opposite ends of the shuffle on this disposable page only.
+      await remote.evaluate(() => {
+        Math.random = () => 0;
+      });
+      await click("warmup:0");
+      pending.resolve();
+      await cancelled;
+      await remote.locator('.quiz[data-kind="boundary"]').waitFor();
+      const firstOrder = await remote.locator(".choiceText").allTextContents();
+      await remote.getByText("80", { exact: true }).click();
+      await remote.locator(".quiz .good").waitFor();
+      await click("cancelRepo");
+      await remote.evaluate(() => {
+        Math.random = () => 0.999999;
+      });
+      await click("warmup:0");
+      const secondOrder = await remote.locator(".choiceText").allTextContents();
+      assert.deepEqual([...firstOrder].sort(), ["79", "80", "81"]);
+      assert.deepEqual([...secondOrder].sort(), ["79", "80", "81"]);
+      assert.notEqual(firstOrder.indexOf("80"), secondOrder.indexOf("80"));
+      await remote.getByText("80", { exact: true }).click();
+      await remote.locator(".quiz .good").waitFor();
+      await click("cancelRepo");
+      await click("try");
+      await remote.locator(".commit").waitFor();
+      assert.equal(await remote.locator(".commit img").count(), 0);
+      await click("commit:0");
+      await remote.locator(".practice .warning").waitFor();
+      assert.match(
+        await remote.locator(".practice .warning").innerText(),
+        /请求过多/,
+      );
+      await click("cancelRepo");
+      await click("warmup:1");
+      await remote.locator('.quiz[data-kind="truth"]').waitFor();
+      assert.deepEqual(
+        requested,
+        [list + "?per_page=10", list + "?per_page=10", list + "/" + id].map(
+          (path) => [path, "GET", undefined, undefined, undefined],
+        ),
+      );
+      assert.deepEqual(errors, []);
+      await remote.close();
+      console.log(
+        "PASS shuffled choices and scoring, mocked GitHub cancellation, selection, rate limit, offline recovery",
+      );
+    }
     if (process.env.CHECK_PUBLIC) {
       const online = await b.newPage();
       online.setDefaultTimeout(26000);
@@ -306,8 +538,12 @@ async function run() {
       const n = await online.locator("article").count();
       for (let i = 0; i < n; i++) {
         if (!i) await click("quiz");
-        await click("guess:0");
-        if (await online.locator(".warning").count()) await click("guess:1");
+        const count = await online.locator(".quiz .option").count();
+        for (let j = 0; j < count; j++) {
+          await click("guess:" + j);
+          if (await online.locator(".quiz .good").count()) break;
+        }
+        await online.locator(".quiz .good").waitFor();
         await click("nextRepo");
       }
       await online.locator(".victory").waitFor();

@@ -1,3 +1,4 @@
+import { reasoning } from "./questions.js";
 // Only the two GitHub REST endpoints below can be reached from this module.
 // Treat imported text exclusively as data, including file names and commit titles.
 const MAX = 512 * 1024;
@@ -148,7 +149,7 @@ const code =
 const skip =
   /(^|\/)(?:vendor|dist|node_modules|build|generated|coverage|yarn\.lock|(?:package-lock|npm-shrinkwrap|composer\.lock)\.json|pnpm-lock\.ya?ml|go\.sum)(?:\/|$)|\.(?:lock|generated|gen|map|min|bundle)(?:\.|$)/i;
 
-function parseHunk(lines, i, file, items) {
+function parseHunk(lines, i, file, offer) {
   const header = lines[i++].match(
     /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$/,
   );
@@ -172,25 +173,45 @@ function parseHunk(lines, i, file, items) {
     at = pos;
   function flush() {
     if (!removed.length && !added.length) return;
-    if (
-      file &&
-      removed.length &&
-      added.length &&
-      removed.length <= 8 &&
-      added.length <= 8 &&
-      [...removed, ...added].every((s) => s.length <= 160)
-    ) {
-      const before = removed.join("\n"),
-        after = added.join("\n");
-      if (before.trim() && after.trim() && before.trim() !== after.trim()) {
-        items.push({
-          file,
-          before,
-          after,
-          context: context.join("\n"),
-          line: at,
-        });
+    if (file && added.length) {
+      let pair,
+        modeled = false;
+      if (
+        removed.length &&
+        removed.length <= 8 &&
+        added.length <= 8 &&
+        [...removed, ...added].every((s) => s.length <= 160)
+      ) {
+        const before = removed.join("\n"),
+          after = added.join("\n");
+        if (before.trim() && after.trim() && before.trim() !== after.trim()) {
+          pair = {
+            file,
+            before,
+            after,
+            context: context.join("\n"),
+            line: at,
+          };
+          const question = reasoning(pair);
+          modeled = !!question;
+          if (question) offer(pair, question);
+        }
       }
+      // A new standalone branch can be tested even in a larger insertion.
+      // Do not invent a pairing between unrelated old and new lines.
+      if (!modeled && !(removed.length === 1 && added.length === 1)) {
+        for (let j = 0; j < added.length; j++) {
+          const after = added[j];
+          if (after.length > 160 || !/^\s*(?:if|elif)\b/.test(after)) continue;
+          const card = { file, before: "", after, context: "", line: at + j };
+          const question = reasoning(card);
+          if (question) {
+            offer(card, question);
+            modeled = true;
+          }
+        }
+      }
+      if (pair && !modeled) offer(pair);
     }
     removed = [];
     added = [];
@@ -216,6 +237,7 @@ function parseHunk(lines, i, file, items) {
         old--;
         break;
       case "+":
+        if (!added.length && !removed.length) at = pos;
         added.push(text);
         fresh--;
         pos++;
@@ -255,13 +277,46 @@ function displayName(raw) {
   return raw.replace(/^b\//, "");
 }
 
+function priority(card, question) {
+  if (question) {
+    if (question.kind === "guard") return 3;
+    if (question.kind === "logic") return 4;
+    return 5;
+  }
+  if (
+    /https?:\/\/|\b(?:[a-f0-9]{40}|v?\d+\.\d+\.\d+)\b|(?:version|uses:|rev:)\s*/i.test(
+      card.after,
+    )
+  )
+    return 0;
+  return code.test(card.file) ? 2 : 1;
+}
+
 export function makeDrill(diff) {
   if (typeof diff !== "string" || diff.includes("\0"))
     throw Error("请使用 UTF-8 纯文本补丁。");
   if (diff.length > MAX || new TextEncoder().encode(diff).byteLength > MAX)
     throw Error(LARGE);
   const lines = diff.split(/\r?\n/);
-  const items = [];
+  // A 512 KiB patch can contain tens of thousands of tiny conditions. Keep at
+  // most three candidates per priority, while still validating every hunk.
+  const buckets = Array.from({ length: 6 }, () => []);
+  const seen = new Set();
+  function offer(card, question) {
+    const rank = priority(card, question);
+    if (buckets[rank].length === 3) return;
+    if (question) {
+      // Repeating the same truth table for a different name adds no practice.
+      const key = JSON.stringify([
+        question.kind,
+        question.kind === "guard" ? null : question.prompt,
+        question.choices,
+      ]);
+      if (seen.has(key)) return;
+      seen.add(key);
+    }
+    buckets[rank].push(card);
+  }
   let file = null;
   for (let i = 0; i < lines.length; ) {
     const row = lines[i];
@@ -279,19 +334,17 @@ export function makeDrill(diff) {
       i += 2;
     } else if (row.startsWith("@@")) {
       if (file === null) throw Error(TRUNCATED);
-      i = parseHunk(lines, i, file, items);
+      i = parseHunk(lines, i, file, offer);
     } else {
       if (file !== null && /^[ +\-]/.test(row) && row !== "-- ")
         throw Error(TRUNCATED);
       i++;
     }
   }
-  if (!items.length)
-    throw Error(
-      "没有找到适合练习的短替换。请选择含少量代码修改的提交，纯新增、删除或二进制文件无法出题。",
-    );
-  // Stable ranking retains the original order within each category.
-  return items
-    .sort((a, b) => Number(code.test(b.file)) - Number(code.test(a.file)))
-    .slice(0, 3);
+  const cards = buckets.slice(1).reverse().flat();
+  if (cards.length) return cards.slice(0, 3);
+  if (buckets[0].length) return buckets[0].slice(0, 1);
+  throw Error(
+    "没有找到可练习的短替换或条件。请换一条含代码改动的提交，或试试离线训练。",
+  );
 }
