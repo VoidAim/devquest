@@ -2,6 +2,8 @@
 
 [Play in the browser](https://voidaim.github.io/devquest/) · [Standalone HTML](https://github.com/VoidAim/devquest/releases/latest/download/DevQuest.html)
 
+The game fits in one offline HTML file of about 0.96 MB, including its illustrations and fonts. Open it locally after downloading.
+
 A rainy-night debugging game. The current game text is in Simplified Chinese. Start with **接单调查**. Open the evidence tabs, ask a teammate for a hint, choose an input, and press **运行模拟**. Reproduce a failure, run a proposed fix against four checks, then answer a changed scenario. A mistake costs no currency.
 
 The three stories cover a shop boundary condition, a stale file selection after a failed import, and an interrupted sequence of reads. The first is a fictional Greenflip demo. The others adapt actual pre-release LoopQuench fixes. Each uses a small local model with [documented limits](cases.md).

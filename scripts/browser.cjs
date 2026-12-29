@@ -62,6 +62,29 @@ async function run() {
       };
       await p.goto(url);
       await shown(".dialogue");
+      if (w === 1440) {
+        const assets = await p.evaluate(async () => {
+          const dimensions = [];
+          for (const rule of document.styleSheets[0].cssRules) {
+            const source = rule.style?.backgroundImage;
+            if (!source?.startsWith('url("data:image/webp;')) continue;
+            const image = new Image();
+            image.src = source.slice(5, -2);
+            await image.decode();
+            dimensions.push([image.naturalWidth, image.naturalHeight]);
+          }
+          const [pixel] = await document.fonts.load("24px Pixel", "值班");
+          return [dimensions, pixel?.status];
+        });
+        assert.deepEqual(assets, [
+          [
+            [1254, 1254],
+            [2060, 763],
+          ],
+          "loaded",
+        ]);
+        console.log("PASS embedded WebP dimensions and Chinese pixel font");
+      }
       await snap("office");
       if (url.startsWith("file:")) await p.context().setOffline(true);
       assert.equal(await L(".route button:disabled").count(), 2);

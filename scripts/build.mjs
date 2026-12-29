@@ -18,14 +18,16 @@ const [template, styles, bundle, license1, license2] = await Promise.all([
   readFile(root + fusion + "/LICENSE", "utf8"),
 ]);
 const assets = {
-  office: "art/office.png",
-  team: "art/team.png",
+  office: "art/web/office.webp",
+  team: "art/web/team.webp",
   latin: root + "silkscreen/files/silkscreen-latin-700-normal.woff2",
-  pixel: root + fusion + "/files/" + fusion + "-extra-400-normal.woff2",
+  pixel: "art/web/pixel.woff2",
 };
+if ((await readFile("art/web/OFL.txt", "utf8")) !== license2)
+  throw Error("Check the bundled font and license. See CONTRIBUTING.md.");
 let css = styles;
 for (const [key, file] of Object.entries(assets)) {
-  const type = file.endsWith("png") ? "image/png" : "font/woff2";
+  const type = file.endsWith(".webp") ? "image/webp" : "font/woff2";
   css = css.replaceAll(
     "__" + key + "__",
     "data:" + type + ";base64," + (await readFile(file)).toString("base64"),
@@ -40,6 +42,8 @@ const html = template
   .replace("__LICENSES__", () =>
     [license1, license2].join("\n").replaceAll("--", "—"),
   );
+if (Buffer.byteLength(html) >= 1024 * 1024)
+  throw Error("Offline HTML exceeds the 1 MiB budget. See CONTRIBUTING.md.");
 await mkdir("dist/site", { recursive: true });
 await writeFile("dist/site/index.html", html);
 console.log("dist/site/index.html", Buffer.byteLength(html), "bytes");
