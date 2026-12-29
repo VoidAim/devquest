@@ -3,9 +3,13 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const root = "node_modules/@fontsource/";
 const fusion = "fusion-pixel-12px-proportional-sc";
+// Git may check out CRLF while npm preserves LF in the same font license.
+async function readText(file) {
+  return (await readFile(file, "utf8")).replaceAll("\r\n", "\n");
+}
 const [template, styles, bundle, license1, license2] = await Promise.all([
-  readFile("src/template.html", "utf8"),
-  readFile("src/style.css", "utf8"),
+  readText("src/template.html"),
+  readText("src/style.css"),
   build({
     entryPoints: ["src/app.js"],
     bundle: true,
@@ -14,8 +18,8 @@ const [template, styles, bundle, license1, license2] = await Promise.all([
     minify: true,
     write: false,
   }),
-  readFile(root + "silkscreen/LICENSE", "utf8"),
-  readFile(root + fusion + "/LICENSE", "utf8"),
+  readText(root + "silkscreen/LICENSE"),
+  readText(root + fusion + "/LICENSE"),
 ]);
 const assets = {
   office: "art/web/office.webp",
@@ -23,7 +27,7 @@ const assets = {
   latin: root + "silkscreen/files/silkscreen-latin-700-normal.woff2",
   pixel: "art/web/pixel.woff2",
 };
-if ((await readFile("art/web/OFL.txt", "utf8")) !== license2)
+if ((await readText("art/web/OFL.txt")) !== license2)
   throw Error("Check the bundled font and license. See CONTRIBUTING.md.");
 let css = styles;
 for (const [key, file] of Object.entries(assets)) {
