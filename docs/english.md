@@ -2,7 +2,7 @@
 
 [Play in the browser](https://voidaim.github.io/devquest/) · [Standalone HTML](https://github.com/VoidAim/devquest/releases/latest/download/DevQuest.html)
 
-The game fits in one offline HTML file of about 0.96 MB, including its illustrations and fonts. Open it locally after downloading.
+The game fits in one offline HTML file of about 0.55 MB, including its illustrations and fonts. Open the downloaded file in a modern browser with AVIF support.
 
 A rainy-night debugging game. The current game text is in Simplified Chinese. Start with **接单调查**. Open the evidence tabs, ask a teammate for a hint, choose an input, and press **运行模拟**. Reproduce a failure, run a proposed fix against four checks, then answer a changed scenario. A mistake costs no currency.
 

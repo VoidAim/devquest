@@ -40,7 +40,7 @@
 
 ## 本地开发
 
-需要 Node.js 22+ 和 npm。构建会把脚本、像素字体和插图内嵌进 `dist/site/index.html`，双击该文件即可开始。离线版约 0.96 MB，使用同尺寸 WebP 和界面所需的中文像素字形。可查看[素材压缩和复验步骤](CONTRIBUTING.md#更新离线素材)。
+需要 Node.js 22+ 和 npm。构建会把脚本、像素字体和插图内嵌进 `dist/site/index.html`，双击该文件即可开始。离线版约 0.55 MB，使用同尺寸 AVIF 和界面所需的中文像素字形。请在支持 AVIF 的现代浏览器中打开。可查看[素材压缩和复验步骤](CONTRIBUTING.md#更新离线素材)。
 
 ```sh
 git clone https://github.com/VoidAim/devquest.git

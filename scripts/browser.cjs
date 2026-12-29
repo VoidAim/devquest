@@ -67,7 +67,7 @@ async function run() {
           const dimensions = [];
           for (const rule of document.styleSheets[0].cssRules) {
             const source = rule.style?.backgroundImage;
-            if (!source?.startsWith('url("data:image/webp;')) continue;
+            if (!source?.startsWith('url("data:image/avif;')) continue;
             const image = new Image();
             image.src = source.slice(5, -2);
             await image.decode();
@@ -83,7 +83,7 @@ async function run() {
           ],
           "loaded",
         ]);
-        console.log("PASS embedded WebP dimensions and Chinese pixel font");
+        console.log("PASS embedded AVIF dimensions and Chinese pixel font");
       }
       await snap("office");
       if (url.startsWith("file:")) await p.context().setOffline(true);

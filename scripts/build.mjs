@@ -22,8 +22,8 @@ const [template, styles, bundle, license1, license2] = await Promise.all([
   readText(root + fusion + "/LICENSE"),
 ]);
 const assets = {
-  office: "art/web/office.webp",
-  team: "art/web/team.webp",
+  office: "art/web/office.avif",
+  team: "art/web/team.avif",
   latin: root + "silkscreen/files/silkscreen-latin-700-normal.woff2",
   pixel: "art/web/pixel.woff2",
 };
@@ -31,7 +31,7 @@ if ((await readText("art/web/OFL.txt")) !== license2)
   throw Error("Check the bundled font and license. See CONTRIBUTING.md.");
 let css = styles;
 for (const [key, file] of Object.entries(assets)) {
-  const type = file.endsWith(".webp") ? "image/webp" : "font/woff2";
+  const type = file.endsWith(".avif") ? "image/avif" : "font/woff2";
   css = css.replaceAll(
     "__" + key + "__",
     "data:" + type + ";base64," + (await readFile(file)).toString("base64"),

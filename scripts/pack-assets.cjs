@@ -12,8 +12,8 @@ async function pack() {
     for (const id of ["office", "team"]) {
       // No cropping, resizing or change to the original sheets.
       await sharp("art/" + id + ".png")
-        .webp({ quality: 92, effort: 5, smartSubsample: true })
-        .toFile(path.join(temp, id + ".webp"));
+        .avif({ quality: 65, effort: 6, chromaSubsampling: "4:4:4" })
+        .toFile(path.join(temp, id + ".avif"));
     }
     const files = (await fs.readdir("src")).filter((s) =>
       /\.(?:js|css|html)$/.test(s),
@@ -47,7 +47,7 @@ async function pack() {
     );
     await fs.copyFile(dir + "/LICENSE", path.join(temp, "OFL.txt"));
     await fs.mkdir("art/web", { recursive: true });
-    for (const file of ["office.webp", "team.webp", "pixel.woff2", "OFL.txt"]) {
+    for (const file of ["office.avif", "team.avif", "pixel.woff2", "OFL.txt"]) {
       await fs.copyFile(path.join(temp, file), path.join("art/web", file));
     }
   } finally {
